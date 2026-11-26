@@ -1,0 +1,417 @@
+@import "tailwindcss";
+
+@theme {
+  --color-bg: #f4f7fb;
+  --color-surface: #ffffff;
+  --color-surface-2: #e7eef8;
+  --color-fg: #1b2433;
+  --color-muted: #5c6b80;
+  --color-brass: #ff5a36;
+  --color-brass-ink: #fff8f5;
+  --color-ember: #e11d48;
+  --color-line: #d5deea;
+  --font-display: "Nunito", ui-sans-serif, sans-serif;
+  --font-sans: "Outfit", ui-sans-serif, sans-serif;
+  --radius: 0.9rem;
+}
+
+@layer base {
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+
+  html,
+  body {
+    background: var(--color-bg);
+    color: var(--color-fg);
+    font-family: var(--font-sans);
+    height: 100%;
+    overflow: hidden;
+  }
+
+  body {
+    margin: 0;
+  }
+}
+
+.thrust-app {
+  height: 100dvh;
+  width: 100vw;
+  display: flex;
+  background: var(--color-bg);
+  color: var(--color-fg);
+  overflow: hidden;
+}
+
+.thrust-stage {
+  width: 100vw;
+  height: 100dvh;
+  max-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-surface);
+  overflow: hidden;
+}
+
+.thrust-bar,
+.thrust-hud,
+.thrust-dock,
+.thrust-dev {
+  padding-inline: 0.75rem;
+}
+
+.thrust-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding-top: max(0.6rem, env(safe-area-inset-top));
+  padding-bottom: 0.35rem;
+}
+
+.thrust-kicker {
+  margin: 0;
+  color: var(--color-brass);
+  font-family: var(--font-display);
+  font-size: 0.68rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.thrust-bar h1 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.6rem, 4vw, 2.4rem);
+  line-height: 1;
+  letter-spacing: 0.02em;
+}
+
+.thrust-bar-actions,
+.thrust-seg,
+.thrust-iconrow {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.thrust-seg {
+  padding: 0.15rem;
+  border-radius: 999px;
+  background: var(--color-bg);
+  border: 1px solid var(--color-line);
+}
+
+.thrust-seg button,
+.thrust-icon,
+.thrust-dock button,
+.thrust-textbtn,
+.thrust-dev summary {
+  border: 0;
+  background: transparent;
+  color: var(--color-fg);
+  font-family: var(--font-display);
+}
+
+.thrust-seg button {
+  min-height: 2rem;
+  padding: 0 0.7rem;
+  border-radius: 999px;
+  color: var(--color-muted);
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+}
+
+.thrust-seg button[data-on="true"] {
+  background: var(--color-brass);
+  color: var(--color-brass-ink);
+}
+
+.thrust-icon {
+  width: 2.5rem;
+  height: 2.5rem;
+  display: grid;
+  place-items: center;
+  border-radius: 0.7rem;
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-line);
+}
+
+.thrust-hud {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr 0.8fr;
+  gap: 0.4rem;
+  padding-bottom: 0.4rem;
+}
+
+.thrust-stat {
+  background: var(--color-bg);
+  border: 1px solid var(--color-line);
+  border-radius: 0.7rem;
+  padding: 0.35rem 0.5rem 0.4rem;
+  min-width: 0;
+}
+
+.thrust-stat span,
+.thrust-readout,
+.thrust-note {
+  display: block;
+  color: var(--color-muted);
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.thrust-stat strong {
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  font-weight: 800;
+  line-height: 1.05;
+}
+
+.thrust-stat em {
+  font-style: normal;
+  color: var(--color-brass);
+  font-family: var(--font-display);
+  font-size: 0.68rem;
+}
+
+.thrust-meter {
+  margin-top: 0.25rem;
+  height: 0.28rem;
+  border-radius: 99px;
+  background: var(--color-surface-2);
+  overflow: hidden;
+}
+
+.thrust-meter i {
+  display: block;
+  height: 100%;
+  background: var(--color-brass);
+  width: 0%;
+}
+
+.thrust-meter[data-hot="true"] i {
+  background: var(--color-ember);
+}
+
+.thrust-board {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  background: var(--color-bg);
+  touch-action: none;
+}
+
+.thrust-board canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+}
+
+.thrust-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 0.7rem;
+  padding: 1rem;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--color-bg) 20%, transparent), color-mix(in srgb, var(--color-bg) 88%, transparent) 46%);
+  overflow: auto;
+}
+
+.thrust-overlay h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 6vw, 3.4rem);
+  line-height: 0.95;
+  letter-spacing: 0.02em;
+}
+
+.thrust-overlay p {
+  margin: 0.35rem 0 0;
+  color: var(--color-muted);
+  line-height: 1.45;
+  font-size: 0.92rem;
+}
+
+.thrust-lessons {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr;
+  gap: 0.4rem;
+}
+
+.thrust-rules li {
+  background: color-mix(in srgb, var(--color-surface) 88%, transparent);
+  border: 1px solid var(--color-line);
+  border-radius: 0.7rem;
+  padding: 0.45rem 0.6rem;
+  font-size: 0.82rem;
+  line-height: 1.35;
+}
+
+.thrust-rules strong {
+  font-family: var(--font-display);
+  color: var(--color-brass);
+  font-weight: 700;
+}
+
+.thrust-cta,
+.thrust-textbtn {
+  min-height: 2.75rem;
+  border-radius: 0.8rem;
+  padding: 0.55rem 0.8rem;
+  background: var(--color-brass);
+  color: var(--color-brass-ink);
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.thrust-textbtn[data-ghost="true"],
+.thrust-dock button {
+  background: var(--color-surface-2);
+  color: var(--color-fg);
+  border: 1px solid var(--color-line);
+}
+
+.thrust-textbtn:disabled,
+.thrust-dock button:disabled {
+  opacity: 0.45;
+}
+
+.thrust-puzzles {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.thrust-puzzles button {
+  text-align: left;
+  border: 1px solid var(--color-line);
+  background: color-mix(in srgb, var(--color-surface) 90%, transparent);
+  color: var(--color-fg);
+  border-radius: 0.7rem;
+  padding: 0.5rem 0.65rem;
+  min-height: 2.75rem;
+}
+
+.thrust-puzzles button strong {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 0.82rem;
+}
+
+.thrust-puzzles button span {
+  color: var(--color-muted);
+  font-size: 0.75rem;
+}
+
+.thrust-dock {
+  display: grid;
+  gap: 0.4rem;
+  padding-top: 0.45rem;
+  padding-bottom: 0.35rem;
+  background: var(--color-surface);
+}
+
+.thrust-actions,
+.thrust-siphons {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.thrust-actions {
+  grid-template-columns: 1.2fr 1fr 1fr;
+}
+
+.thrust-siphons {
+  grid-template-columns: repeat(5, 1fr);
+}
+
+.thrust-dock button {
+  min-height: 2.7rem;
+  border-radius: 0.7rem;
+  font-size: 0.85rem;
+  letter-spacing: 0.02em;
+  line-height: 1.05;
+}
+
+.thrust-dock button[data-on="true"] {
+  border-color: var(--color-brass);
+  color: var(--color-brass);
+}
+
+.thrust-readout {
+  padding: 0.15rem 0.75rem 0.15rem;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 0.95rem;
+  line-height: 1.3;
+}
+
+.thrust-dev {
+  border-top: 1px solid var(--color-line);
+  background: var(--color-bg);
+  padding-bottom: max(0.2rem, env(safe-area-inset-bottom));
+}
+
+.thrust-dev summary {
+  min-height: 1.6rem;
+  display: flex;
+  align-items: center;
+  font-size: 0.7rem;
+  letter-spacing: 0.04em;
+  color: var(--color-muted);
+}
+
+.thrust-dev-body {
+  display: grid;
+  gap: 0.45rem;
+  padding-bottom: 0.4rem;
+}
+
+.thrust-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.35rem;
+}
+
+.thrust-stats div {
+  background: var(--color-surface);
+  border-radius: 0.6rem;
+  padding: 0.4rem 0.5rem;
+}
+
+.thrust-stats span {
+  display: block;
+  color: var(--color-muted);
+  font-size: 0.65rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.thrust-stats strong {
+  font-family: var(--font-display);
+}
+
+.thrust-note {
+  text-transform: none;
+  letter-spacing: 0;
+  line-height: 1.4;
+}
+
+@media (max-width: 720px) {
+  .thrust-stage {
+    width: 100vw;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .thrust-overlay,
+  .thrust-meter i {
+    transition: none;
+  }
+}

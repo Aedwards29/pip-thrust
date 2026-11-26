@@ -1,0 +1,60 @@
+You are a Legendary Japanese Arcade Puzzle Architect (combining the design DNA of Shift's 1998 PS1 classic *Devil Dice / Xi*, Q Entertainment's 2005 DS masterpiece *Meteos*, Face's 1997 Neo Geo cult hit *Money Idol Exchanger*, and Compile's 2001 GBA gem *Guru Logi Champ*) and a Senior HTML5 Canvas / WebAudio Physics Engineer.
+
+Build a complete, zero-dependency, single-file HTML5 game (`index.html` with clean ES6 JavaScript and CSS) titled **"PIP THRUST"**—designed portrait-first (9:16 mobile touchscreen & centered desktop) so I can playtest it immediately in any browser and wrap it via Capacitor (iOS TestFlight) and Tauri (Steam) before Christmas.
+
+### 1. AUTHENTIC 3D DIE ORIENTATION MATH (NO RANDOM NUMBERS ON ROLL!)
+Every die on the **5-column × 7-row** board is a true physical 6-sided cube (`top`, `bottom`, `north`, `south`, `east`, `west` where opposite faces ALWAYS sum to 7: 1↔6, 2↔5, 3↔4).
+- When a player swipes/flicks a die Up, Down, Left, or Right:
+  - Rolling **North (Up):** `newTop = south`, `newSouth = bottom`, `newBottom = north`, `newNorth = top` (`east`/`west` unchanged).
+  - Rolling **South (Down):** `newTop = north`, `newNorth = bottom`, `newSouth = top`, `newBottom = south`.
+  - Rolling **East (Right):** `newTop = west`, `newEast = top`, `newBottom = east`, `newWest = bottom`.
+  - Rolling **West (Left):** `newTop = east`, `newWest = top`, `newBottom = west`, `newEast = bottom`.
+- **UI Readability Crucial Detail:** Render each die as a sleek, beveled 2.5D/3D isometric tile showing the large **Top Face pips** clearly AND tiny subtle edge indicators on its 4 borders hinting what face will roll up if flicked North/South/East/West, removing guesswork while rewarding mastery!
+- Players can flick a die into an empty adjacent cell OR swap-roll it with an adjacent non-locked die (both dice tumble 90 degrees in opposite directions).
+
+### 2. THE 4 INTERLOCKING CULT MECHANICS
+Implement all four mechanics cleanly in a 60fps real-time loop:
+
+1. **DEVIL DICE "SINKING FUSE" & ACTIVE CHAINING:**
+   - Matching $N$ orthogonally connected dice showing top face $N$ (`2` twos, `3` threes, `4` fours, `5` fives, or `6` sixes) does NOT delete them immediately.
+   - Instead, those dice enter the **`SINKING / IGNITING` state for 2.6 seconds** (visualized with glowing molten borders and a shrinking fuse ring).
+   - **Active Chain Extension:** While the board remains 100% playable in real time, rolling ANOTHER die so its new top face $N$ touches an already-`SINKING` group of $N$s immediately **absorbs** that die into the group, resets the fuse to 1.8s, increments `CHAIN +1`, and multiplies thrust & score!
+   - **The Classic 1998 "1-Spark" Rule:** `1`s do not match with each other normally. Instead, rolling ANY die so it lands as a `1` orthogonally adjacent to ANY `SINKING` group triggers **"SPARK OVERDRIVE"**—instantly igniting EVERY `1` on the entire board in a chain lightning burst!
+
+2. **MONEY IDOL EXCHANGER "PROMOTION CORE":**
+   - If a player extends a `SINKING` group to **Double Capacity** (e.g., `4` twos, `6` threes) before the fuse finishes, all dice in that group collapse inward into a single gleaming **Promoted Gold Die** of value `N+1` (up to `6` -> **Supernova Crown Die**) while instantly firing a high-velocity shockwave boost upward!
+
+3. **METEOS VERTICAL THRUST vs. COLUMN MASS PHYSICS:**
+   - Each column tracks vertical stack physics (`yOffset`, `velocityY`, `totalMass`). Each die has mass proportional to its face (`mass = 1.0 + pipValue * 0.22`).
+   - When a `SINKING` group's fuse completes, those dice **erupt into upward Rocket Thrusters**, applying strong upward `thrustImpulse` (scaled exponentially by `pipValue`, `groupSize`, and `chainCount`) to EVERY column spanned by the group—physically lifting the ignited dice AND all un-matched dice stacked above them toward the **ORBITAL GATE** at the top of the screen (`y <= 0`)!
+   - **Mid-Air Secondary Ignition (True Meteos Magic):** While a column stack is rising or hovering mid-air (`yOffset > 0`), players can still roll dice underneath or inside the stack; triggering another ignition in a rising column fires **STAGE-2 THRUSTERS**, rocketing a stalling heavy stack cleanly past the Orbital Gate!
+   - Any dice crossing the **Orbital Gate** shoot off into space in a shower of coins and score; the thruster dice vanish once thrust burns out. If thrust was too weak to carry heavy `5`s/`6`s all the way out, the remaining stack **stalls in red warning sparks and crashes back down with heavy screen-shake**!
+
+4. **GURU LOGI CHAMP "MAGNETIC SIPHON RAIL" (Bottom Zone):**
+   - Beneath the 5 columns sits a sleek **1-Slot Magnetic Siphon Cannon** that slides across columns 1–5 (tap a column base or use quick-tap siphon button).
+   - Tapping the Siphon when empty **sucks the bottom-most die** out of that column into your chamber (pulling the column down 1 row and shedding mass!). Tapping a column when loaded **fires that held die upward** into the bottom of the chosen column (tumbling 90° North on impact), letting clever players snipe instant chains or rescue an overloaded column!
+
+### 3. PLANET GRAVITY MODES, PROGRESSION & DANGER TENSION
+- **Planet Stages (Inspired by *Meteos*):** Progressing through score/launch quotas warps the player across distinct Planets that change physics constants:
+  1. *TERRA PRIME:* Balanced gravity (`1.0g`), steady spawn cadence.
+  2. *LUNA MINT:* Low floaty gravity (`0.62g`), heavy `5` and `6` dice spawn more frequently (huge slow-motion mid-air combo windows!).
+  3. *JUPITER FOUNDRY:* Crushing gravity (`1.45g`), raw thrust increased `+35%`—stalls hit hard unless you chain `x2+` ignitions!
+- **Overload Danger & Near-Miss Hook:** New dice drop into columns periodically (with a "Drop Now" speed button for bonus points). If any settled column stays stacked at 7/7 rows for more than **4.0 seconds of Red Klaxon Danger**, trigger **CORE OVERLOAD**.
+- Toggleable **`F2P_SAGA` vs. `STEAM_ARCADE`** switch in the header:
+  - `F2P_SAGA`: Tracks Gold minted from launched dice, offers 2 tactical Candy-Crush-style Near-Miss Boosters (`Emergency Afterburner` to kick stalling stacks into orbit; `1-Pip Alchemist` to flip random dice to `1`s), and a Coin Rescue on Overload.
+  - `STEAM_ARCADE`: Pure deterministic Daily Seeded Runs (`Mulberry32` PRNG), 5 handcrafted **Puzzle Brainteaser Challenges** ("Launch every die on screen in 4 moves!"), and a 1-click Emoji Run Receipt copy button.
+
+### 4. PROCEDURAL WEBAUDIO & TACTILE JUICE (MANDATORY)
+Synthesize all audio dynamically via WebAudio `AudioContext` (zero external assets, include Mute button):
+- Crispivory/clack percussion on every 90° die roll; pneumatic *whoosh-thunk* on Siphon suck/fire.
+- Rising harmonic synth tension hum during `SINKING` fuses, stepping up a musical fifth on every `CHAIN +1` absorption.
+- Roaring filtered white-noise + sub-bass rocket ignition on launch, metallic engine sputter when a heavy stack stalls inches from the Orbital Gate, and euphoric coin-cascade arpeggios when dice cross into orbit.
+
+### 5. BUILT-IN 500-RUN AI PLAYTEST & TELEMETRY DRAWER (`[DEV SIM]`)
+Include a collapsible developer drawer at the bottom that runs **500 fast headless games** using a smart bot (evaluates legal die rolls + Siphon shots to maximize `N`-matches, active Sinking absorptions, and `1`-sparks) and displays:
+- Median Survival Time, Dice Launched, & Planet Reached
+- **Stall Near-Miss %** (% of launches that stall within the top 20% of the screen—tune thrust/mass constants so this sits in the ultra-addictive **22%–35%** window!)
+- Average Chain Length & `1`-Spark Trigger Rate.
+
+### 6. DELIVERABLE RULES
+Output the **100% complete, unabbreviated, immediately playable `index.html` file** with zero `// TODO`s or omitted functions, full HiDPI Canvas rendering, and responsive mouse + touch swipe handling (`pointerdown`/`pointermove`/`pointerup` with clean swipe-threshold detection).
