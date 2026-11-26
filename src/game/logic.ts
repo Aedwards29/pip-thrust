@@ -2,14 +2,14 @@ export const COLS = 5;
 export const ROWS = 7;
 export const ORBIT = 7.05;
 export const NEAR_ROW = 5.6;
-const GRAV = 24.2;
-const BURN_TIME = 0.78;
+const GRAV = 18;
+const BURN_TIME = 1.15;
 const THRUST_BASE = 96;
 const ACC_CAP = 30;
 
 export type Dir = "N" | "S" | "E" | "W";
 export type Mode = "f2p" | "steam";
-export type PuzzleGoal = "promote" | "spark" | "clear" | "match";
+export type PuzzleGoal = "promote" | "spark" | "clear" | "match" | "launch" | "chain" | "boost" | "slow" | "hint";
 export type OverReason = "overload" | "puzzle-win" | "puzzle-fail";
 
 export type Faces = {
@@ -125,6 +125,8 @@ export type Game = {
   didPromote: boolean;
   didSpark: boolean;
   didMatch: boolean;
+  didBoost: boolean;
+  didSlow: boolean;
   banner: string;
   bannerT: number;
   paused: boolean;
@@ -132,6 +134,7 @@ export type Game = {
   idle: number;
   hint: { id: number; dir: Dir; text: string } | null;
   hintTax: number;
+  slow: number;
 };
 
 const JOURNEY: { realm: string; names: string[] }[] = [
@@ -228,36 +231,99 @@ export function worldOf(index: number): World {
   };
 }
 
-export const PUZZLES: { name: string; brief: string; moves: number; goal: PuzzleGoal }[] = [
+export const PUZZLES: { name: string; brief: string; moves: number; goal: PuzzleGoal; kind: "lesson" | "puzzle"; need?: number }[] = [
   {
-    name: "DOUBLE TWOS",
-    brief: "Flick the loose die into the sinking twos before the fuse dies. Four 2s promote.",
-    moves: 3,
+    kind: "lesson",
+    name: "Two 2s",
+    brief: "Swipe the upper die down. A 2 lands beside the other 2. Two 2s glow, then that column launches through the gate.",
+    moves: 4,
+    goal: "launch",
+  },
+  {
+    kind: "lesson",
+    name: "The count",
+    brief: "The face number is how many you need. Swipe the top die down so three 3s touch, then let them launch.",
+    moves: 4,
+    goal: "launch",
+    need: 3,
+  },
+  {
+    kind: "lesson",
+    name: "Gold",
+    brief: "Swipe the upper-left die down, then the upper-right die down, before the glow ends. Four 2s collapse into one gold die.",
+    moves: 4,
     goal: "promote",
   },
   {
-    name: "SIPHON GAP",
-    brief: "Suck the left die — its impact pip is 4 — and fire it into the gap.",
-    moves: 3,
-    goal: "clear",
-  },
-  {
-    name: "SPARK LINE",
-    brief: "Flick the catalyst upward. A 1 kissing any fuse ignites every 1 on the board.",
-    moves: 3,
+    kind: "lesson",
+    name: "The 1",
+    brief: "A 1 is not a match. The 2s are already glowing. Swipe the upper die right. It lands as a 1 and every 1 sparks.",
+    moves: 4,
     goal: "spark",
   },
   {
-    name: "SIX THIRDS",
+    kind: "lesson",
+    name: "Chain",
+    brief: "Swipe the upper die right to light the 2s. Then swipe the next upper die down before the glow ends. A second match on a fuse is a chain.",
+    moves: 4,
+    goal: "chain",
+  },
+  {
+    kind: "lesson",
+    name: "Boost",
+    brief: "Swipe the left die right. The stack is too heavy and falls back. Press Boost. It spends 40 coins and kicks the column through the gate.",
+    moves: 4,
+    goal: "boost",
+  },
+  {
+    kind: "lesson",
+    name: "Grab",
+    brief: "Press 1 to grab the bottom die. Press 3 to throw it into the gap. The thrown face is a 4, so the 4s match and the board clears.",
+    moves: 4,
+    goal: "clear",
+  },
+  {
+    kind: "lesson",
+    name: "Change face",
+    brief: "Press Change face. The 6 is already touching the glow, so it becomes a 1 and every 1 on the board sparks.",
+    moves: 4,
+    goal: "spark",
+  },
+  {
+    kind: "lesson",
+    name: "Slow",
+    brief: "Press Slow first. The board runs at about one-third speed for 5 seconds. Then swipe the upper die down.",
+    moves: 4,
+    goal: "slow",
+  },
+  {
+    kind: "lesson",
+    name: "Hint",
+    brief: "Do not move. After 5 seconds a gold arrow marks a swipe. Follow it. Using a hint halves the points, so save it for when you are stuck.",
+    moves: 0,
+    goal: "hint",
+  },
+  {
+    kind: "lesson",
+    name: "Both columns",
+    brief: "Swipe the upper-left die right to launch one pair. Swipe the upper-right die left to launch the other. Low dice fly. Heavy stacks need Boost. A 1 sparks. Slow buys time. A hint halves the points.",
+    moves: 6,
+    goal: "launch",
+    need: 4,
+  },
+  {
+    kind: "puzzle",
+    name: "Siphon gap",
+    brief: "Grab the left die and throw it into the gap.",
+    moves: 3,
+    goal: "clear",
+  },
+  {
+    kind: "puzzle",
+    name: "Six thirds",
     brief: "Tumble the center pair into each other. Six 3s collapse into gold.",
     moves: 3,
     goal: "promote",
-  },
-  {
-    name: "FOUR-MOVE CLEAR",
-    brief: "Launch every die on screen in 4 moves.",
-    moves: 4,
-    goal: "clear",
   },
 ];
 
@@ -401,7 +467,7 @@ export function createGame(opts: {
     mode: opts.mode,
     puzzle: opts.puzzle ?? null,
     puzzleGoal: opts.puzzle != null ? PUZZLES[opts.puzzle]?.goal ?? null : null,
-    movesLeft: opts.puzzle != null ? PUZZLES[opts.puzzle].moves : null,
+    movesLeft: opts.puzzle != null && PUZZLES[opts.puzzle].moves > 0 ? PUZZLES[opts.puzzle].moves : null,
     movesUsed: 0,
     over: null,
     rng: mulberry32(opts.seed),
@@ -421,6 +487,8 @@ export function createGame(opts: {
     didPromote: false,
     didSpark: false,
     didMatch: false,
+    didBoost: false,
+    didSlow: false,
     banner: "",
     bannerT: 0,
     paused: false,
@@ -428,6 +496,7 @@ export function createGame(opts: {
     idle: 0,
     hint: null,
     hintTax: 0,
+    slow: 0,
   };
   if (opts.puzzle != null) buildPuzzle(game, opts.puzzle);
   else fillOpening(game);
@@ -465,38 +534,94 @@ function put(game: Game, c: number, r: number, faces: Faces) {
 }
 
 function buildPuzzle(game: Game, index: number) {
-  if (index === 0) {
-    put(game, 0, 0, f(2, 3, 4));
-    put(game, 1, 0, f(2, 4, 1));
-    put(game, 2, 0, f(2, 1, 3));
-    put(game, 4, 0, f(4, 1, 2));
-  } else if (index === 1) {
-    put(game, 0, 0, f(1, 3, 2));
-    put(game, 1, 0, f(4, 1, 2));
-    put(game, 3, 0, f(4, 2, 1));
-    put(game, 4, 0, f(4, 1, 3));
-  } else if (index === 2) {
-    put(game, 0, 0, f(2, 3, 4));
-    put(game, 1, 0, f(2, 4, 1));
-    put(game, 2, 0, f(3, 6, 5));
-    put(game, 3, 0, f(1, 2, 3));
-    put(game, 4, 0, f(1, 3, 2));
-  } else if (index === 3) {
-    put(game, 0, 0, f(3, 1, 2));
-    put(game, 1, 0, f(3, 2, 1));
-    put(game, 2, 0, f(5, 4, 1));
-    put(game, 3, 0, f(3, 1, 2));
-    put(game, 4, 0, f(3, 2, 6));
-    put(game, 2, 1, f(1, 3, 2));
-  } else {
-    put(game, 0, 0, f(1, 3, 2));
-    put(game, 1, 0, f(4, 1, 2));
-    put(game, 3, 0, f(4, 2, 1));
-    put(game, 4, 0, f(4, 1, 3));
-    put(game, 1, 1, f(2, 3, 1));
-    put(game, 3, 1, f(5, 1, 2));
-    put(game, 4, 1, f(3, 2, 1));
-  }
+  const boards: Record<number, () => void> = {
+    0: () => {
+      put(game, 1, 0, f(2, 4, 1));
+      put(game, 0, 0, f(4, 1, 2));
+      put(game, 0, 1, f(5, 2, 3));
+    },
+    1: () => {
+      put(game, 0, 0, f(3, 1, 2));
+      put(game, 2, 0, f(3, 2, 1));
+      put(game, 1, 0, f(4, 6, 1));
+      put(game, 1, 1, f(6, 3, 4));
+    },
+    2: () => {
+      put(game, 0, 0, f(2, 1, 3));
+      put(game, 2, 0, f(2, 4, 1));
+      put(game, 1, 0, f(4, 1, 2));
+      put(game, 1, 1, f(5, 2, 4));
+      put(game, 3, 0, f(4, 1, 2));
+      put(game, 3, 1, f(6, 2, 3));
+    },
+    3: () => {
+      put(game, 0, 0, f(2, 1, 3));
+      put(game, 1, 0, f(2, 4, 1));
+      put(game, 0, 1, f(4, 2, 6));
+      put(game, 4, 0, f(1, 3, 2));
+    },
+    4: () => {
+      put(game, 0, 0, f(4, 1, 2));
+      put(game, 0, 1, f(5, 2, 5));
+      put(game, 1, 0, f(2, 4, 1));
+      put(game, 2, 0, f(4, 1, 2));
+      put(game, 2, 1, f(6, 2, 4));
+    },
+    5: () => {
+      put(game, 3, 0, f(2, 4, 1));
+      put(game, 2, 0, f(6, 1, 3));
+      put(game, 2, 1, f(6, 2, 3));
+      put(game, 2, 2, f(6, 1, 4));
+      put(game, 2, 3, f(6, 2, 1));
+      put(game, 2, 4, f(5, 1, 3));
+      put(game, 1, 0, f(4, 1, 5));
+    },
+    6: () => {
+      put(game, 0, 0, f(1, 3, 2));
+      put(game, 1, 0, f(4, 1, 2));
+      put(game, 3, 0, f(4, 2, 1));
+      put(game, 4, 0, f(4, 1, 3));
+    },
+    7: () => {
+      put(game, 0, 0, f(2, 1, 3));
+      put(game, 1, 0, f(2, 4, 1));
+      put(game, 0, 1, f(6, 2, 3));
+      put(game, 4, 0, f(1, 3, 2));
+    },
+    8: () => {
+      put(game, 1, 0, f(2, 4, 1));
+      put(game, 0, 0, f(4, 1, 2));
+      put(game, 0, 1, f(5, 2, 3));
+    },
+    9: () => {
+      put(game, 1, 0, f(2, 4, 1));
+      put(game, 0, 0, f(4, 1, 2));
+      put(game, 0, 1, f(5, 2, 3));
+    },
+    10: () => {
+      put(game, 0, 0, f(4, 1, 2));
+      put(game, 0, 1, f(5, 2, 5));
+      put(game, 1, 0, f(2, 4, 1));
+      put(game, 3, 0, f(2, 1, 3));
+      put(game, 4, 0, f(4, 6, 1));
+      put(game, 4, 1, f(6, 3, 2));
+    },
+    11: () => {
+      put(game, 0, 0, f(1, 3, 2));
+      put(game, 1, 0, f(4, 1, 2));
+      put(game, 3, 0, f(4, 2, 1));
+      put(game, 4, 0, f(4, 1, 3));
+    },
+    12: () => {
+      put(game, 0, 0, f(3, 1, 2));
+      put(game, 1, 0, f(3, 2, 1));
+      put(game, 2, 0, f(5, 4, 1));
+      put(game, 3, 0, f(3, 1, 2));
+      put(game, 4, 0, f(3, 2, 6));
+      put(game, 2, 1, f(1, 3, 2));
+    },
+  };
+  boards[index]?.();
 }
 
 export function locate(game: Game, id: number): { c: number; r: number } | null {
@@ -676,6 +801,16 @@ export function dropNow(game: Game): boolean {
   return true;
 }
 
+export function slowTime(game: Game): boolean {
+  if (game.over || game.paused) return false;
+  game.slow = Math.max(game.slow, 5);
+  game.didSlow = true;
+  setBanner(game, "TIME SLOW");
+  pushFx(game, { t: "fuse" });
+  touchPlay(game);
+  return true;
+}
+
 export function afterburner(game: Game): boolean {
   if (game.over || game.paused) return false;
   const targets: number[] = [];
@@ -691,8 +826,12 @@ export function afterburner(game: Game): boolean {
     if (h > 0 && (col.lift > 0.12 || col.danger > 0.4 || col.vel < 0)) targets.push(c);
   }
   const cols = targets.length ? targets : tallH > 0 ? [tallest] : [];
-  if (!cols.length) return false;
+  if (!cols.length || (!targets.length && game.puzzleGoal === "boost" && !game.didMatch)) {
+    if (game.puzzleGoal === "boost") setBanner(game, "MATCH FIRST");
+    return false;
+  }
   kickColumns(game, cols, 78, 24, 1.15, 2);
+  game.didBoost = true;
   setBanner(game, "AFTERBURNER");
   pushFx(game, { t: "stage2" });
   touchPlay(game);
@@ -703,7 +842,9 @@ export function alchemist(game: Game): boolean {
   if (game.over || game.paused) return false;
   const pool: Die[] = [];
   eachDie(game, (d) => {
-    if (d.state === "idle" && d.top !== 1) pool.push(d);
+    if (d.state !== "idle" || d.top === 1) return;
+    if (game.puzzle != null && d.top < 5) return;
+    pool.push(d);
   });
   if (!pool.length) return false;
   const picked: number[] = [];
@@ -711,7 +852,7 @@ export function alchemist(game: Game): boolean {
   for (let i = 0; i < n; i++) {
     const idx = Math.floor(game.rng() * pool.length);
     const d = pool.splice(idx, 1)[0];
-    assignFaces(d, facesWithTop(1, game.rng));
+    assignFaces(d, game.puzzle != null ? f(1, 2, 6) : facesWithTop(1, game.rng));
     d.hop = 1;
     picked.push(d.id);
     const p = locate(game, d.id);
@@ -1112,7 +1253,7 @@ function igniteGroup(game: Game, g: Group) {
     (1 + 0.16 * Math.min(4, Math.max(0, g.chain - 1))) *
     worldOf(game.planet).thrust *
     (g.spark ? 1.35 : 1) *
-    (game.puzzle != null ? 1.65 : 1);
+    (game.puzzle != null && game.puzzleGoal !== "boost" ? 1.35 : 1);
   for (const c of spanned) {
     const cut = lowest.get(c)!;
     const col = game.cols[c];
@@ -1302,7 +1443,9 @@ export function findHint(game: Game): { id: number; dir: Dir; text: string } | n
 
 export function step(game: Game, dt: number) {
   if (game.over || game.paused) return;
-  const h = Math.min(0.05, Math.max(0, dt));
+  const real = Math.min(0.05, Math.max(0, dt));
+  if (game.slow > 0) game.slow = Math.max(0, game.slow - real);
+  const h = game.slow > 0 ? real * 0.35 : real;
   game.time += h;
   game.shake = Math.max(0, game.shake - h * 14);
   game.bannerT = Math.max(0, game.bannerT - h);
@@ -1325,7 +1468,7 @@ export function step(game: Game, dt: number) {
       col.lift = 0;
       col.burn = 0;
       col.acc = 0;
-      if (game.puzzle == null && columnHeight(game, c) >= ROWS) col.danger += h;
+      if (game.puzzle == null && game.time >= 20 && columnHeight(game, c) >= ROWS) col.danger += h;
       else col.danger = Math.max(0, col.danger - h * 0.8);
       let limit = game.launched < 8 ? 7 : game.launched < 22 ? 5.5 : Math.max(3.2, 4 - game.planet * 0.06);
       if (worldOf(game.planet).trait?.id === "crush") limit = Math.max(2.5, limit * 0.7);
@@ -1405,7 +1548,8 @@ export function step(game: Game, dt: number) {
   for (const g of game.groups) hum = Math.max(hum, g.chain);
   game.humChain = hum;
 
-  if (game.puzzle == null && !game.paused && !game.over) {
+  const teachHint = game.puzzleGoal === "hint";
+  if ((game.puzzle == null || teachHint) && !game.paused && !game.over) {
     if (game.hintTax > 0) game.hintTax = Math.max(0, game.hintTax - h);
     game.idle += h;
     if (game.hint && !locate(game, game.hint.id)) game.hint = null;
@@ -1461,6 +1605,26 @@ function checkPuzzle(game: Game) {
     return;
   }
   if (game.puzzleGoal === "match" && game.didMatch) {
+    armWin(game);
+    return;
+  }
+  if (game.puzzleGoal === "launch" && game.launched >= (PUZZLES[game.puzzle].need ?? 1)) {
+    armWin(game);
+    return;
+  }
+  if (game.puzzleGoal === "chain" && game.chainPeak >= 2) {
+    armWin(game);
+    return;
+  }
+  if (game.puzzleGoal === "boost" && game.didBoost && game.launched >= 1) {
+    armWin(game);
+    return;
+  }
+  if (game.puzzleGoal === "slow" && game.didSlow && game.didMatch) {
+    armWin(game);
+    return;
+  }
+  if (game.puzzleGoal === "hint" && game.hintTax > 0) {
     armWin(game);
     return;
   }

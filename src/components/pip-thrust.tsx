@@ -24,6 +24,7 @@ import {
   rescue,
   simulateOne,
   siphon,
+  slowTime,
   step,
   summarize,
   tryRoll,
@@ -79,6 +80,7 @@ type Hud = {
   time: number;
   siphon: number;
   readout: string;
+  slow: number;
 };
 
 function readoutFor(game: Game, selected: number | null) {
@@ -120,36 +122,12 @@ function hudOf(game: Game, save: Save, selected: number | null): Hud {
     seed: game.seed,
     time: game.time,
     siphon: game.siphonCol,
-    readout: game.hint?.text ?? readoutFor(game, selected),
+    readout: game.puzzle != null ? PUZZLES[game.puzzle].brief : (game.hint?.text ?? readoutFor(game, selected)),
+    slow: game.slow,
   };
 }
 
-const LESSONS = [
-  {
-    title: "The goal",
-    body: "Match dice so a column launches through the gate at the top. If a column stays full, the run ends.",
-  },
-  {
-    title: "Swipe",
-    body: "Swipe a die up, down, left, or right. It tumbles into the next cell. The line under the board tells you which face will land.",
-  },
-  {
-    title: "Match the count",
-    body: "Two 2s, three 3s, four 4s, and so on. Matching dice glow. When the glow ends, that column thrusts upward.",
-  },
-  {
-    title: "Thrust",
-    body: "A strong match clears the gate and scores. A weak match under a heavy stack lifts, then falls back down.",
-  },
-  {
-    title: "Hints",
-    body: "Wait 5 seconds without a move and a hint marks one die. Follow that swipe and the points from it are cut in half.",
-  },
-  {
-    title: "Worlds",
-    body: "Earth is the easy start. Later worlds leave the solar system. Some give a gift. Some add a danger.",
-  },
-];
+const LESSON_COUNT = PUZZLES.filter((p) => p.kind === "lesson").length;
 
 export function PipThrust() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -165,7 +143,6 @@ export function PipThrust() {
   const pointer = useRef<{ x: number; y: number; c: number; r: number; id: number } | null>(null);
 
   const [phase, setPhase] = useState<"boot" | "play">("boot");
-  const [lesson, setLesson] = useState(0);
   const [mode, setMode] = useState<Mode>(saveRef.current.mode);
   const [mute, setMute] = useState(saveRef.current.mute);
   const [hud, setHud] = useState<Hud | null>(null);
@@ -210,6 +187,9 @@ export function PipThrust() {
     audioRef.current ??= new ArcadeAudio();
     audioRef.current.unlock();
     audioRef.current.setMuted(saveRef.current.mute);
+    if (puzzle != null && PUZZLES[puzzle]?.kind === "lesson" && saveRef.current.bank < 120) {
+      persist({ bank: 120 });
+    }
     const seed = puzzle != null ? 4100 + puzzle : mode === "steam" ? dailySeed() : (Date.now() & 0xfffffff) ^ 0x9e3779b9;
     const game = createGame({ mode, seed, puzzle });
     seenGold.current = 0;
@@ -497,9 +477,19 @@ export function PipThrust() {
             <em>BEST {hud?.best ?? saveRef.current.best}</em>
           </div>
           <div className="thrust-stat">
-            <span>{world.realm} · {world.level}</span>
-            <strong>{world.name}</strong>
-            <em>{world.trait ? `${world.trait.kind === "gift" ? "Gift" : "Danger"} · ${world.trait.label}` : `Level ${world.level}`}</em>
+            {puzzle?.kind === "lesson" ? (
+              <>
+                <span>Lesson {(hud?.puzzle ?? 0) + 1} / {LESSON_COUNT}</span>
+                <strong>{puzzle.name}</strong>
+                <em>{hud?.moves == null ? "No move limit" : `${hud.moves} moves left`}</em>
+              </>
+            ) : (
+              <>
+                <span>{world.realm} · {world.level}</span>
+                <strong>{world.name}</strong>
+                <em>{world.trait ? `${world.trait.kind === "gift" ? "Gift" : "Danger"} · ${world.trait.label}` : `Level ${world.level}`}</em>
+              </>
+            )}
             <div className="thrust-meter" data-hot={(hud?.danger ?? 0) > 0.2}>
               <i style={{ width: `${(hud?.danger ?? 0) > 0 ? Math.min(100, ((hud?.danger ?? 0) / 4) * 100) : progress}%` }} />
             </div>
@@ -530,57 +520,43 @@ export function PipThrust() {
           {phase === "boot" ? (
             <div className="thrust-overlay">
               <div>
-                <p className="thrust-kicker">
-                  Lesson {lesson + 1} of {LESSONS.length}
+                <p className="thrust-kicker">Training · {LESSON_COUNT} boards</p>
+                <h2>Learn by playing</h2>
+                <p>
+                  Each board teaches one rule: matching, thrust, gold dice, 1s, chains, Boost, grab, Change face, Slow, and hints. The line under the board says what to do.
                 </p>
-                <h2>{LESSONS[lesson].title}</h2>
-                <p>{LESSONS[lesson].body}</p>
               </div>
-              <div className="thrust-lessons">
-                <button type="button" className="thrust-textbtn" data-ghost="true" disabled={lesson === 0} onClick={() => setLesson((n) => Math.max(0, n - 1))}>
-                  Back
-                </button>
-                {lesson < LESSONS.length - 1 ? (
-                  <button type="button" className="thrust-cta" onClick={() => setLesson((n) => n + 1)}>
-                    Next
+              <button type="button" className="thrust-cta" onClick={() => startRun(0)}>
+                Start training
+              </button>
+              <button type="button" className="thrust-textbtn" data-ghost="true" onClick={() => startRun(null)}>
+                Skip to free play
+              </button>
+              <div className="thrust-puzzles">
+                {PUZZLES.map((p, i) => (
+                  <button key={p.name} type="button" onClick={() => startRun(i)}>
+                    <strong>
+                      {p.kind === "lesson" ? `${i + 1}. ${p.name}` : p.name}
+                    </strong>
+                    <span>{p.brief}</span>
                   </button>
-                ) : (
-                  <button type="button" className="thrust-cta" onClick={() => startRun(null)}>
-                    Play
-                  </button>
-                )}
+                ))}
               </div>
-              {lesson < LESSONS.length - 1 ? (
-                <button type="button" className="thrust-textbtn" data-ghost="true" onClick={() => startRun(null)}>
-                  Skip tutorial
-                </button>
-              ) : mode === "steam" ? (
-                <div className="thrust-puzzles">
-                  {PUZZLES.map((p, i) => (
-                    <button key={p.name} type="button" onClick={() => startRun(i)}>
-                      <strong>
-                        {i + 1}. {p.name}
-                      </strong>
-                      <span>
-                        {p.moves} moves · {p.brief}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              ) : (
-                <p>Every launch earns coins. Spend them if a stack is about to get stuck.</p>
-              )}
             </div>
           ) : null}
           {over ? (
             <div className="thrust-overlay">
               <div>
-                <h2>{over === "puzzle-win" ? "Cleared" : over === "puzzle-fail" ? "Out of moves" : "Board full"}</h2>
+                <h2>{over === "puzzle-win" ? (puzzle?.kind === "lesson" ? puzzle.name : "Cleared") : over === "puzzle-fail" ? "Out of moves" : "Board full"}</h2>
                 <p>
                   {over === "puzzle-win"
-                    ? "You launched what the puzzle asked for."
+                    ? puzzle?.kind === "lesson" && (hud?.puzzle ?? 0) + 1 < LESSON_COUNT
+                      ? "That rule is yours. The next board teaches the next one."
+                      : puzzle?.kind === "lesson"
+                        ? "Training is done. Free play keeps the same rules, and the worlds get harder."
+                        : "You launched what the puzzle asked for."
                     : over === "puzzle-fail"
-                      ? "The moves ran out before the board was clear."
+                      ? "The moves ran out. Try the same board again."
                       : "A column stayed full too long. Clear matches faster, or grab a die out of the way."}
                 </p>
                 <p>
@@ -607,8 +583,18 @@ export function PipThrust() {
                   {copied ? "Copied" : "Copy result"}
                 </button>
               ) : null}
+              {over === "puzzle-win" && puzzle?.kind === "lesson" && (hud?.puzzle ?? 0) + 1 < LESSON_COUNT ? (
+                <button type="button" className="thrust-cta" onClick={() => startRun((hud?.puzzle ?? 0) + 1)}>
+                  Next lesson
+                </button>
+              ) : null}
+              {over === "puzzle-win" && puzzle?.kind === "lesson" && (hud?.puzzle ?? 0) + 1 >= LESSON_COUNT ? (
+                <button type="button" className="thrust-cta" onClick={() => startRun(null)}>
+                  Free play
+                </button>
+              ) : null}
               <button type="button" className="thrust-cta" onClick={() => startRun(hud?.puzzle ?? null)}>
-                Play again
+                {over === "puzzle-win" && puzzle?.kind === "lesson" ? "Replay lesson" : "Play again"}
               </button>
               <button
                 type="button"
@@ -660,7 +646,7 @@ export function PipThrust() {
               <br />
               +40 coins
             </button>
-            {mode === "f2p" ? (
+            {mode === "f2p" || puzzle?.kind === "lesson" ? (
               <>
                 <button
                   type="button"
@@ -674,6 +660,20 @@ export function PipThrust() {
                   Boost
                   <br />
                   40 coins
+                </button>
+                <button
+                  type="button"
+                  disabled={phase !== "play" || (hud?.bank ?? 0) < 30}
+                  onClick={() => {
+                    const game = gameRef.current;
+                    if (!game || !spend(30)) return;
+                    if (!slowTime(game)) persist({ bank: saveRef.current.bank + 30 });
+                    else setHud(hudOf(game, saveRef.current, selectedRef.current));
+                  }}
+                >
+                  {hud?.slow ? `Slow ${Math.ceil(hud.slow)}s` : "Slow"}
+                  <br />
+                  30 coins
                 </button>
                 <button
                   type="button"
